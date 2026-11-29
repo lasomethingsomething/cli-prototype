@@ -142,7 +142,7 @@ func TestWizardCompletionMessage(t *testing.T) {
 func TestWizardManifestInstructions(t *testing.T) {
 	result := wizardResult{artifactName: "test:v1", publishSucceeded: true, publishDestination: "localhost:5000"}
 	instructions := wizardManifestInstructions("/tmp/test-model", result)
-	for _, want := range []string{"cat /tmp/test-model/manifest.json", "oras manifest fetch localhost:5000/test:v1"} {
+	for _, want := range []string{"jq . /tmp/test-model/manifest.json", "jq .annotations /tmp/test-model/manifest.json", "oras manifest fetch localhost:5000/test:v1 --pretty"} {
 		found := false
 		for _, instruction := range instructions {
 			if strings.Contains(instruction, want) {
@@ -152,6 +152,18 @@ func TestWizardManifestInstructions(t *testing.T) {
 		if !found {
 			t.Errorf("instructions = %v, want %q", instructions, want)
 		}
+	}
+
+	// Untagged artifact names get :latest appended so the fetch command works
+	untagged := wizardManifestInstructions("/tmp/test-model", wizardResult{artifactName: "test-model/iris", publishSucceeded: true, publishDestination: "localhost:5000"})
+	foundLatest := false
+	for _, instruction := range untagged {
+		if strings.Contains(instruction, "oras manifest fetch localhost:5000/test-model/iris:latest --pretty") {
+			foundLatest = true
+		}
+	}
+	if !foundLatest {
+		t.Errorf("untagged instructions = %v, want :latest appended", untagged)
 	}
 }
 
