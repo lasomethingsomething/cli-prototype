@@ -173,6 +173,19 @@ func wizardCompletionMessage(r wizardResult) string {
 	return "Your local artifact is ready to sign, publish, and deploy when you are."
 }
 
+// wizardDeployStatusInstructions returns copy-paste-ready commands to watch the
+// GitOps deployment, shown in the recap when a deploy happened.
+func wizardDeployStatusInstructions(r wizardResult) []string {
+	if !r.deploySucceeded && !r.deployVerified && !r.deployNoOp {
+		return nil
+	}
+	return []string{
+		fmt.Sprintf("InferenceService: kubectl get inferenceservice %s -n models", r.modelName),
+		"Serving pods:     kubectl get pods -n models",
+		"Flux sync status: flux get kustomizations -n flux-system",
+	}
+}
+
 func wizardManifestInstructions(modelPath string, r wizardResult) []string {
 	manifestFile := filepath.Join(modelPath, "manifest.json")
 	instructions := []string{
@@ -872,8 +885,8 @@ Examples:
 		var hasKubernetes bool = true
 		var repoURL string
 		var manifestPath string = "clusters/minikube/apps"
-		var setupCluster bool
-		var setupFlux bool
+		var setupCluster = true
+		var setupFlux = true
 		if !skipDeploy {
 			fmt.Println(stepStyle.Render("Step 5: GitOps Admission & Policy Enforcement"))
 			fmt.Println()
@@ -1506,6 +1519,13 @@ Examples:
 			fmt.Printf("  %s\n", instruction)
 		}
 		fmt.Println()
+		if statusCmds := wizardDeployStatusInstructions(result); len(statusCmds) > 0 {
+			fmt.Println("Check the deployment:")
+			for _, cmd := range statusCmds {
+				fmt.Printf("  %s\n", cmd)
+			}
+			fmt.Println()
+		}
 		fmt.Println(infoStyle.Render(wizardCompletionMessage(result)))
 		fmt.Println()
 
