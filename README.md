@@ -27,7 +27,7 @@ The wizard drives seven steps, calling established CNCF tools on your PATH. Noth
 
 macOS + Homebrew; run `model-cli doctor --fix`
 
-> **Note:** The wizard pushes to your current Git repository. Ensure you own the repo or are working in a fork. An SSH key is required for Git operations.
+> **Note:** The wizard pushes to your current Git repository. Ensure you own the repo or are working in a fork. The Git push uses your normal git credentials (SSH key or gh credential helper); the Flux bootstrap automatically uses token auth (`gh auth token` or `GITHUB_TOKEN`), since the flux CLI's SSH stack cannot read the macOS Keychain.
 
 ## Quickstart (the golden path)
 
@@ -36,9 +36,9 @@ This is the recommended path. Each command does one thing:
 ```bash
 # 1. Install the CLI
 # Apple Silicon
-curl -sL https://github.com/lasomethingsomething/cli-prototype/releases/download/v0.1.1/model-cli_0.1.1_darwin_arm64.tar.gz | tar xz
+curl -sL https://github.com/lasomethingsomething/cli-prototype/releases/download/v0.1.2/model-cli_0.1.2_darwin_arm64.tar.gz | tar xz
 # Intel
-curl -sL https://github.com/lasomethingsomething/cli-prototype/releases/download/v0.1.1/model-cli_0.1.1_darwin_amd64.tar.gz | tar xz
+curl -sL https://github.com/lasomethingsomething/cli-prototype/releases/download/v0.1.2/model-cli_0.1.2_darwin_amd64.tar.gz | tar xz
 chmod +x model-cli
 mv model-cli /usr/local/bin
 
@@ -56,7 +56,7 @@ model-cli setup --yes
 model-cli wizard
 ```
 
-On a cold start, `model-cli setup --yes` automatically starts minikube, installs Flux, bootstraps the cluster, and waits for all components to be ready. You will see a brief pause (~60s) when the cert-manager webhook race fires; the tool auto-recovers with a flux reconcile and continues — this is expected behavior, not a failure.
+On a cold start, `model-cli setup --yes` automatically starts minikube, installs Flux, bootstraps the cluster, and waits for all components to be ready. You will see a brief pause (~60s) when the cert-manager webhook race fires; the tool auto-recovers with a flux reconcile and continues — this is expected behavior, not a failure. The wizard's Step 5 does the same when it sets up the cluster itself, and bootstraps Flux with token auth automatically (no SSH key needed for bootstrap on macOS).
 
 The wizard finishes by running a real in-cluster prediction automatically and prints `✓ Prediction served: ...`. On a first deployment the recap reports `✓ Deployed with flux (prediction verified)`; on a re-run where everything is already deployed, it honestly notes `⚠ Already deployed with flux (no changes, prediction verified)`. The signing and verification steps in the wizard are labeled as "simulated" — this is intentional and honest.
 

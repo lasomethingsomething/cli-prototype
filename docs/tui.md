@@ -74,6 +74,20 @@ Face model ID (default: facebook/opt-125m) to deploy. Note: vLLM serving
 requires GPU nodes and significant memory; the bundled CPU-only minikube
 cannot complete a vLLM serve.
 
+Step 5 (GitOps) defaults are the golden path and are pre-filled as real values,
+so Enter accepts them: set up minikube = Yes, bootstrap Flux = Yes, CPUs = 4,
+memory = 6g, Flux sync path = `./clusters/minikube`, and the Git repository URL
+= the current clone's `origin`. When no cluster exists, the wizard bootstraps
+Flux with token auth (`gh auth token` or `GITHUB_TOKEN`) — the flux CLI's SSH
+stack cannot read the macOS Keychain — and automatically recovers from the
+cert-manager webhook cold-start race with a `flux reconcile`.
+
+When the wizard finishes, the recap prints copy-paste-ready commands to inspect
+the packaged manifest (`jq . <model>/manifest.json`,
+`oras manifest fetch <registry>/<artifact>:latest --pretty`) and to watch the
+deployment (`kubectl get inferenceservice <model> -n models`,
+`kubectl get pods -n models`, `flux get kustomizations -n flux-system`).
+
 ## Styling And Accessibility
 
 The wizard uses white bold headers, blue step labels, green success messages,
