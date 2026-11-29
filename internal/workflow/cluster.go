@@ -2,6 +2,7 @@ package workflow
 
 import (
 	"fmt"
+	"os"
 	"os/exec"
 	"runtime"
 	"strings"
@@ -88,9 +89,11 @@ func WaitForClusterReady(timeout time.Duration) error {
 	return fmt.Errorf("timeout waiting for cluster to be ready")
 }
 
-// FluxBootstrap performs Flux bootstrap on the cluster using SSH transport
-// SSH transport is used because it only requires an SSH key (checked by doctor)
-// whereas HTTPS transport would require a GitHub PAT
+// FluxBootstrap performs Flux bootstrap on the cluster. It prefers token auth
+// (--token-auth with a GitHub token from `gh auth token` or GITHUB_TOKEN),
+// because on macOS the flux CLI's SSH stack cannot access the macOS Keychain,
+// which makes SSH transport fail even when git over SSH works. SSH transport
+// is only used as a fallback when no token is available.
 func FluxBootstrap(repoURL, repoPath string) error {
 	// Step 1: Ensure flux is installed
 	fluxTool, err := GetTool("flux")
@@ -106,26 +109,67 @@ func FluxBootstrap(repoURL, repoPath string) error {
 		}
 	}
 
-	// Step 2: Convert HTTPS URLs to SSH if needed
-	// Flux bootstrap git requires SSH transport
-	sshURL := repoURL
-	if strings.HasPrefix(repoURL, "https://github.com/") {
-		// Convert https://github.com/owner/repo to ssh://git@github.com/owner/repo.git
-		sshURL = "ssh://git@github.com/" + strings.TrimPrefix(repoURL, "https://github.com/") + ".git"
-		fmt.Printf("Note: Using SSH transport for Flux bootstrap: %s\n", sshURL)
-		fmt.Println("Ensure you have an SSH key registered with GitHub.")
+	// Step 2: Get a GitHub token for token auth (gh CLI first, then env var)
+	token := ""
+	if output, err := exec.Command("gh", "auth", "token").Output(); err == nil {
+		token = strings.TrimSpace(string(output))
+	}
+	if token == "" {
+		token = os.Getenv("GITHUB_TOKEN")
 	}
 
-	// Step 3: Run flux bootstrap with SSH
+	// Step 3: Run flux bootstrap, preferring token auth over SSH
 	fmt.Println("Running flux bootstrap...")
-	cmd := exec.Command("flux", "bootstrap", "git", "--url", sshURL, "--branch", "main", "--path", repoPath)
+	var cmd *exec.Cmd
+	if token != "" {
+		httpsURL := NormalizeGitURLForHTTPS(repoURL)
+		fmt.Printf("Using token auth (GITHUB_TOKEN) with %s\n", httpsURL)
+		cmd = exec.Command("flux", "bootstrap", "git", "--url", httpsURL, "--branch", "main", "--path", repoPath, "--token-auth")
+		// flux bootstrap git reads the PAT from GIT_PASSWORD (or --password), not
+		// GITHUB_TOKEN; set both, via env so the token never appears in argv.
+		cmd.Env = append(os.Environ(), "GITHUB_TOKEN="+token, "GIT_PASSWORD="+token)
+	} else {
+		// No token available - fall back to SSH transport
+		sshURL := repoURL
+		if strings.HasPrefix(repoURL, "https://github.com/") {
+			// Convert https://github.com/owner/repo to ssh://git@github.com/owner/repo.git
+			sshURL = "ssh://git@github.com/" + strings.TrimPrefix(repoURL, "https://github.com/") + ".git"
+		}
+		fmt.Printf("No GitHub token found - using SSH transport: %s\n", sshURL)
+		fmt.Println("Note: flux's SSH stack cannot access the macOS Keychain; if this fails,")
+		fmt.Println("export GITHUB_TOKEN=$(gh auth token) and retry.")
+		cmd = exec.Command("flux", "bootstrap", "git", "--url", sshURL, "--branch", "main", "--path", repoPath)
+	}
 
 	output, err := cmd.CombinedOutput()
+	outputStr := string(output)
 	if err != nil {
-		return fmt.Errorf("failed to bootstrap flux: %v\nOutput: %s", err, string(output))
+		// Cold-start race: flux bootstrap installs everything, then fails its
+		// health check because the cert-manager webhook pod is not up yet and
+		// the flux-system kustomization cannot reconcile. Recover instead of
+		// failing: wait for the webhook, reconcile, and continue the wizard.
+		if strings.Contains(outputStr, "webhook.cert-manager.io") && strings.Contains(outputStr, "connection refused") {
+			fmt.Println("⚠ Cold-start race: cert-manager webhook not ready yet — waiting 60s, then reconciling...")
+			time.Sleep(60 * time.Second)
+			fmt.Println("Running: flux reconcile kustomization flux-system --with-source")
+			rc := exec.Command("flux", "reconcile", "kustomization", "flux-system", "--with-source")
+			rc.Stdout = os.Stdout
+			rc.Stderr = os.Stderr
+			if rerr := rc.Run(); rerr != nil {
+				fmt.Printf("⚠ reconcile returned: %v\n", rerr)
+			}
+			fmt.Println("Waiting for flux-system kustomization to be ready...")
+			waitCmd := exec.Command("kubectl", "wait", "--for=condition=Ready", "kustomization/flux-system", "-n", "flux-system", "--timeout=300s")
+			if werr := waitCmd.Run(); werr != nil {
+				return fmt.Errorf("failed to bootstrap flux: %v\nOutput: %s\nwebhook race recovery failed: %w", err, outputStr, werr)
+			}
+			fmt.Println("✓ Recovered from cert-manager webhook race")
+		} else {
+			return fmt.Errorf("failed to bootstrap flux: %v\nOutput: %s", err, outputStr)
+		}
 	}
 
-	fmt.Println("flux bootstrap output:", string(output))
+	fmt.Println("flux bootstrap output:", outputStr)
 
 	// Step 4: Wait for Flux to be ready
 	fmt.Println("Waiting for Flux to be ready...")
@@ -150,10 +194,13 @@ func WaitForFluxReady(timeout time.Duration) error {
 			continue
 		}
 
-		// Check if flux-system kustomization is ready
-		out := string(output)
-		if strings.Contains(out, "flux-system") && strings.Contains(out, "True") {
-			return nil
+		// Check if the flux-system kustomization row itself is ready (another
+		// kustomization being True must not satisfy this check)
+		for _, line := range strings.Split(string(output), "\n") {
+			fields := strings.Fields(line)
+			if len(fields) > 0 && fields[0] == "flux-system" && strings.Contains(line, "True") {
+				return nil
+			}
 		}
 
 		time.Sleep(10 * time.Second)

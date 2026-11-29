@@ -578,11 +578,8 @@ func bootstrapFlux(interactiveMode bool, bootstrapCommit *bool) error {
 	token := ""
 
 	// Try gh auth token first
-	if cmd := exec.Command("gh", "auth", "token"); cmd.Run() == nil {
-		output, err := cmd.Output()
-		if err == nil {
-			token = strings.TrimSpace(string(output))
-		}
+	if output, err := exec.Command("gh", "auth", "token").Output(); err == nil {
+		token = strings.TrimSpace(string(output))
 	}
 
 	if token == "" {
@@ -623,7 +620,9 @@ func bootstrapFlux(interactiveMode bool, bootstrapCommit *bool) error {
 		bootstrapCmd = exec.Command("flux", "bootstrap", "git", "--url="+sshURL, "--branch=main", "--path=./clusters/minikube")
 	} else {
 		bootstrapCmd = exec.Command("flux", "bootstrap", "git", "--url="+repoURL, "--branch=main", "--path=./clusters/minikube", "--token-auth")
-		bootstrapCmd.Env = append(os.Environ(), "GITHUB_TOKEN="+token)
+		// flux bootstrap git reads the PAT from GIT_PASSWORD (or --password), not
+		// GITHUB_TOKEN; set both, via env so the token never appears in argv.
+		bootstrapCmd.Env = append(os.Environ(), "GITHUB_TOKEN="+token, "GIT_PASSWORD="+token)
 	}
 
 	if useSSH {

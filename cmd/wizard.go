@@ -897,9 +897,10 @@ Examples:
 				}
 
 				if setupCluster {
-					// Get cluster configuration
-					var clusterCPUs string
-					var clusterMemory string
+					// Get cluster configuration; defaults are pre-filled as real
+					// values so Enter accepts them
+					clusterCPUs := "4"
+					clusterMemory := "6g"
 					if err := huh.NewInput().
 						Title("Number of CPUs for minikube:").
 						Placeholder("4").
@@ -912,14 +913,14 @@ Examples:
 					}
 
 					if err := huh.NewInput().
-						Title("Memory for minikube (e.g., 8g):").
-						Placeholder("8g").
+						Title("Memory for minikube (e.g., 6g):").
+						Placeholder("6g").
 						Value(&clusterMemory).
 						Run(); err != nil {
 						return err
 					}
 					if clusterMemory == "" {
-						clusterMemory = "8g"
+						clusterMemory = "6g"
 					}
 
 					// Set up the cluster
@@ -942,7 +943,10 @@ Examples:
 					}
 
 					if setupFlux {
-						// Get repo URL
+						// Get repo URL, pre-filled with this repo's origin
+						if repoURL == "" {
+							repoURL = defaultRepoURL()
+						}
 						if err := huh.NewInput().
 							Title("Git repository URL for Flux bootstrap:").
 							Placeholder("ssh://git@github.com/you/cli-prototype.git").
@@ -952,25 +956,28 @@ Examples:
 						}
 						repoURL = strings.TrimSpace(repoURL)
 
-						// Get manifest path
+						// Get Flux sync path (separate from the deploy manifestPath,
+						// which defaults to clusters/minikube/apps). Pre-fill the
+						// default as the actual value so Enter accepts it.
+						fluxPath := "./clusters/minikube"
 						if err := huh.NewInput().
 							Title("Flux sync path in repo:").
 							Placeholder("./clusters/minikube").
-							Value(&manifestPath).
+							Value(&fluxPath).
 							Run(); err != nil {
 							return err
 						}
-						manifestPath = strings.TrimSpace(manifestPath)
+						fluxPath = strings.TrimSpace(fluxPath)
 
-						// If manifestPath is empty, use default
-						if manifestPath == "" {
-							manifestPath = "./clusters/minikube"
+						// If fluxPath is empty, use default
+						if fluxPath == "" {
+							fluxPath = "./clusters/minikube"
 						}
 
 						fmt.Println()
 						fmt.Println(stepStyle.Render("Bootstrapping Flux..."))
 						fmt.Println()
-						if err := workflow.FluxBootstrap(repoURL, manifestPath); err != nil {
+						if err := workflow.FluxBootstrap(repoURL, fluxPath); err != nil {
 							return fmt.Errorf("failed to bootstrap Flux: %v", err)
 						}
 					}
@@ -978,6 +985,9 @@ Examples:
 			}
 
 			if hasKubernetes {
+				if repoURL == "" {
+					repoURL = defaultRepoURL()
+				}
 				if err := huh.NewInput().
 					Title("Git repository URL:").
 					Placeholder("https://github.com/you/model-manifests").
@@ -1622,6 +1632,16 @@ func displayInteractiveContext(ctxModel *tui.ContextModel, nextAction string) bo
 // isTTY checks if stdin is a TTY (interactive terminal)
 func isTTY() bool {
 	return term.IsTerminal(int(os.Stdin.Fd()))
+}
+
+// defaultRepoURL returns the current working repo's origin URL, if any, to
+// pre-fill the Git repository URL prompts.
+func defaultRepoURL() string {
+	out, err := exec.Command("git", "remote", "get-url", "origin").Output()
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(out))
 }
 
 func init() {
