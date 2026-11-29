@@ -174,9 +174,17 @@ func wizardCompletionMessage(r wizardResult) string {
 }
 
 func wizardManifestInstructions(modelPath string, r wizardResult) []string {
-	instructions := []string{fmt.Sprintf("Local manifest: cat %s", filepath.Join(modelPath, "manifest.json"))}
+	manifestFile := filepath.Join(modelPath, "manifest.json")
+	instructions := []string{
+		fmt.Sprintf("Local manifest:     jq . %s", manifestFile),
+		fmt.Sprintf("  annotations:      jq .annotations %s", manifestFile),
+	}
 	if r.publishSucceeded {
-		instructions = append(instructions, fmt.Sprintf("Published manifest: oras manifest fetch %s/%s", r.publishDestination, r.artifactName))
+		ref := r.artifactName
+		if !strings.Contains(ref, ":") {
+			ref += ":latest"
+		}
+		instructions = append(instructions, fmt.Sprintf("Published manifest: oras manifest fetch %s/%s --pretty", r.publishDestination, ref))
 	}
 	return instructions
 }
