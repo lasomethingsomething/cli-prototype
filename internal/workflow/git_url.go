@@ -10,8 +10,10 @@ import (
 // Treats SCP-style git@github.com:o/r.git as equal to ssh://git@github.com/o/r.git
 // Returns owner/repo path without host and without .git suffix
 func normalizeGitURL(url string) string {
-	// Remove any trailing whitespace
-	url = strings.TrimSpace(url)
+	// Remove any trailing whitespace and slashes so the normalized form is
+	// canonical regardless of input style (trailing-slash URLs produced
+	// double slashes in derived raw URLs)
+	url = strings.TrimRight(strings.TrimSpace(url), "/")
 
 	// Handle SCP-style URLs: git@github.com:owner/repo.git
 	// Match: git@host:owner/repo.git or git@host:owner/repo
