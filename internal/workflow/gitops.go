@@ -172,10 +172,17 @@ func (f *FluxProvider) Deploy(modelName, repoURL, path, modelPath, runtime, hfMo
 	}
 	fmt.Println("✓")
 
-	// Check 3: Verify local branch is not behind origin
+	// Check 3: Verify local branch is not behind origin; if it is (e.g. the
+	// Flux bootstrap pushed mid-wizard), rebase onto origin instead of failing
 	fmt.Print("  - Verifying branch is not behind origin... ")
 	if err := verifyGitNotBehindOrigin(remoteURL, branch); err != nil {
-		return DeployResult{Error: err}
+		if branch == "" {
+			branch = "main"
+		}
+		fmt.Printf("\n  - Behind origin/%s — rebasing automatically... ", branch)
+		if out, rerr := exec.Command("git", "rebase", "origin/"+branch).CombinedOutput(); rerr != nil {
+			return DeployResult{Error: fmt.Errorf("%v (auto-rebase failed: %s)", err, out)}
+		}
 	}
 	fmt.Println("✓")
 	fmt.Println()
@@ -216,7 +223,17 @@ func (f *FluxProvider) Deploy(modelName, repoURL, path, modelPath, runtime, hfMo
 		fmt.Printf("⚠ Manifest already committed (no new commit)\n")
 	}
 
-	// 4. Push to remote
+	// 4. Push to remote. Fetch + rebase first so a remote that moved ahead
+	// mid-wizard (e.g. the Flux bootstrap's own push) does not reject us.
+	if branch == "" {
+		branch = "main"
+	}
+	if out, err := exec.Command("git", "fetch", "origin").CombinedOutput(); err != nil {
+		return DeployResult{Error: fmt.Errorf("git fetch failed: %s", out)}
+	}
+	if out, err := exec.Command("git", "rebase", "origin/"+branch).CombinedOutput(); err != nil {
+		return DeployResult{Error: fmt.Errorf("git rebase onto origin/%s failed (resolve manually): %s", branch, out)}
+	}
 	pushOut, err := exec.Command("git", "push").CombinedOutput()
 	if err != nil {
 		return DeployResult{Error: fmt.Errorf("git push failed: %s", pushOut)}
