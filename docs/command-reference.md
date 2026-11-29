@@ -18,9 +18,9 @@ Alternatively, download a pre-built binary from the [releases page](https://gith
 
 ```bash
 # Apple Silicon
-curl -sL https://github.com/lasomethingsomething/cli-prototype/releases/download/v0.1.2/model-cli_0.1.2_darwin_arm64.tar.gz | tar xz
+curl -sL https://github.com/lasomethingsomething/cli-prototype/releases/download/v0.1.3/model-cli_0.1.3_darwin_arm64.tar.gz | tar xz
 # Intel
-curl -sL https://github.com/lasomethingsomething/cli-prototype/releases/download/v0.1.2/model-cli_0.1.2_darwin_amd64.tar.gz | tar xz
+curl -sL https://github.com/lasomethingsomething/cli-prototype/releases/download/v0.1.3/model-cli_0.1.3_darwin_amd64.tar.gz | tar xz
 chmod +x model-cli
 mv model-cli /usr/local/bin
 ```
