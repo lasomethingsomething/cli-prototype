@@ -12,7 +12,7 @@ import (
 
 // probeTimeout bounds cluster-probing commands (minikube status, kubectl get)
 // so doctor never hangs when the API server is wedged or unreachable.
-const probeTimeout = 10 * time.Second
+const probeTimeout = 5 * time.Second
 
 // runWithTimeout runs a command with a hard timeout; on timeout it returns an
 // error, so callers can treat a wedged cluster as "not running".

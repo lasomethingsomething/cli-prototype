@@ -43,8 +43,11 @@ Examples:
 		fixFlag, _ := cmd.Flags().GetBool("fix")
 		yesFlag, _ := cmd.Flags().GetBool("yes")
 
-		// Get the report
+		// Get the report (cluster probes are capped, but say something first
+		// so a down/wedged cluster never looks like a hang)
+		fmt.Println("Checking tools...")
 		report := workflow.CheckAll()
+		fmt.Println("Done checking tools.")
 
 		if fixFlag {
 			return runFix(cmd, report, yesFlag)
