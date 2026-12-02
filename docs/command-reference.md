@@ -14,15 +14,18 @@ model-cli --help
 This installs `model-cli` to `$GOPATH/bin`; ensure that directory is on your
 `PATH`.
 
-Alternatively, download a pre-built binary from the [releases page](https://github.com/lasomethingsomething/cli-prototype/releases):
+Alternatively, download a pre-built binary from the [releases page](https://github.com/lasomethingsomething/cli-prototype/releases) with one line — it picks the right architecture and installs into `/usr/local/bin` (on `PATH`) from any directory:
 
 ```bash
-# Apple Silicon
-curl -sL https://github.com/lasomethingsomething/cli-prototype/releases/download/v0.1.4/model-cli_0.1.4_darwin_arm64.tar.gz | tar xz
-# Intel
-curl -sL https://github.com/lasomethingsomething/cli-prototype/releases/download/v0.1.4/model-cli_0.1.4_darwin_amd64.tar.gz | tar xz
-chmod +x model-cli
-mv model-cli /usr/local/bin
+curl -sL "https://github.com/lasomethingsomething/cli-prototype/releases/download/v0.1.4/model-cli_0.1.4_darwin_$(uname -m | sed 's/x86_64/amd64/').tar.gz" | tar xz -C /usr/local/bin
+model-cli version   # -> model-cli 0.1.4
+```
+
+If `/usr/local/bin` is not writable, extract to `~/bin` instead and add it to your `PATH`:
+
+```bash
+curl -sL "https://github.com/lasomethingsomething/cli-prototype/releases/download/v0.1.4/model-cli_0.1.4_darwin_$(uname -m | sed 's/x86_64/amd64/').tar.gz" | tar xz -C ~/bin
+echo 'export PATH="$HOME/bin:$PATH"' >> ~/.zshrc
 ```
 
 ## Non-Interactive Package And Harden

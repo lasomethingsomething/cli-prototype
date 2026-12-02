@@ -34,13 +34,13 @@ macOS + Homebrew; run `model-cli doctor --fix`
 This is the recommended path. Each command does one thing:
 
 ```bash
-# 1. Install the CLI
-# Apple Silicon
-curl -sL https://github.com/lasomethingsomething/cli-prototype/releases/download/v0.1.4/model-cli_0.1.4_darwin_arm64.tar.gz | tar xz
-# Intel
-curl -sL https://github.com/lasomethingsomething/cli-prototype/releases/download/v0.1.4/model-cli_0.1.4_darwin_amd64.tar.gz | tar xz
-chmod +x model-cli
-mv model-cli /usr/local/bin
+# 1. Install the CLI — one line, picks the right architecture (Apple Silicon or
+#    Intel), works from any directory, and installs straight into /usr/local/bin
+#    (already on PATH). Re-running it is safe; the release tag is immutable.
+curl -sL "https://github.com/lasomethingsomething/cli-prototype/releases/download/v0.1.4/model-cli_0.1.4_darwin_$(uname -m | sed 's/x86_64/amd64/').tar.gz" | tar xz -C /usr/local/bin
+
+# Verify the install
+model-cli version   # -> model-cli 0.1.4
 
 # 2. Install missing tools and verify your environment
 model-cli doctor --fix
