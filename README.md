@@ -37,7 +37,7 @@ This is the recommended path. Each command does one thing:
 # 1. Install the CLI — one line, picks the right architecture (Apple Silicon or
 #    Intel), works from any directory, and installs straight into /usr/local/bin
 #    (already on PATH). Re-running it is safe; the release tag is immutable.
-curl -sL "https://github.com/lasomethingsomething/cli-prototype/releases/download/v0.1.4/model-cli_0.1.4_darwin_$(uname -m | sed 's/x86_64/amd64/').tar.gz" | tar xz -C /usr/local/bin
+curl -sL "https://github.com/lasomethingsomething/cli-prototype/releases/download/v0.1.5/model-cli_0.1.5_darwin_$(uname -m | sed 's/x86_64/amd64/').tar.gz" | tar xz -C /usr/local/bin
 
 # Verify the install
 model-cli version   # -> model-cli 0.1.4
