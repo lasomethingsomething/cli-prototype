@@ -40,7 +40,7 @@ This is the recommended path. Each command does one thing:
 curl -sL "https://github.com/lasomethingsomething/cli-prototype/releases/download/v0.1.6/model-cli_0.1.6_darwin_$(uname -m | sed 's/x86_64/amd64/').tar.gz" | tar xz -C /usr/local/bin
 
 # Verify the install
-model-cli version   # -> model-cli 0.1.4
+model-cli version   # -> model-cli 0.1.6
 
 # 2. Install missing tools and verify your environment
 model-cli doctor --fix
