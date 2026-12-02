@@ -174,6 +174,16 @@ func CreateInferenceServiceConfig(
 			modelDir = strings.TrimPrefix(modelDir, "../")
 		}
 		modelDir = strings.TrimPrefix(modelDir, "./")
+		// An absolute model path (e.g. the auto-detected sample) must become
+		// repo-relative, otherwise the raw URL points at a local filesystem path
+		if filepath.IsAbs(modelDir) {
+			if top, err := runCommandOutput("git", "rev-parse", "--show-toplevel"); err == nil {
+				if rel, rerr := filepath.Rel(strings.TrimSpace(string(top)), modelDir); rerr == nil && !strings.HasPrefix(rel, "..") {
+					modelDir = rel
+				}
+			}
+			modelDir = strings.TrimPrefix(modelDir, string(filepath.Separator))
+		}
 		storageUri = fmt.Sprintf("%s/%s/%s", rawBaseURL, modelDir, modelFile)
 	}
 

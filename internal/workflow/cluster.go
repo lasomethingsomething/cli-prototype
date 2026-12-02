@@ -70,8 +70,7 @@ func WaitForClusterReady(timeout time.Duration) error {
 	deadline := time.Now().Add(timeout)
 
 	for time.Now().Before(deadline) {
-		cmd := exec.Command("kubectl", "get", "nodes", "-o", "jsonpath={.items[*].status.conditions[?(@.type==\"Ready\")].status}")
-		output, err := cmd.Output()
+		output, err := runWithTimeout("kubectl", "get", "nodes", "-o", "jsonpath={.items[*].status.conditions[?(@.type==\"Ready\")].status}")
 		if err != nil {
 			// kubectl might not be ready yet, wait and retry
 			time.Sleep(5 * time.Second)

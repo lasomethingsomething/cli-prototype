@@ -188,9 +188,8 @@ func (f *FluxProvider) Deploy(modelName, repoURL, path, modelPath, runtime, hfMo
 	fmt.Println()
 
 	// Check cluster reachability (Flux needs a working cluster to reconcile)
-	// Use kubectl as a simple reachability probe
-	kubectlCmd := exec.Command("kubectl", "get", "nodes", "-o", "name")
-	if err := kubectlCmd.Run(); err != nil {
+	// Bounded probe: a wedged API server must fail fast, not hang the wizard
+	if _, err := runWithTimeout("kubectl", "get", "nodes", "-o", "name"); err != nil {
 		return DeployResult{Error: fmt.Errorf("cluster unreachable — is minikube running? (flux installed, cluster unreachable)")}
 	}
 

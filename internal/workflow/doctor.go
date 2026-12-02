@@ -1,12 +1,26 @@
 package workflow
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 )
+
+// probeTimeout bounds cluster-probing commands (minikube status, kubectl get)
+// so doctor never hangs when the API server is wedged or unreachable.
+const probeTimeout = 10 * time.Second
+
+// runWithTimeout runs a command with a hard timeout; on timeout it returns an
+// error, so callers can treat a wedged cluster as "not running".
+func runWithTimeout(name string, args ...string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), probeTimeout)
+	defer cancel()
+	return exec.CommandContext(ctx, name, args...).CombinedOutput()
+}
 
 // ToolCategory represents the category of a tool for the doctor command
 type ToolCategory string
@@ -154,11 +168,9 @@ func checkToolStatus(tool Tool) *ToolResult {
 			hint = "brew install minikube"
 		} else {
 			// Binary installed, check if cluster is running
-			cmd := exec.Command("minikube", "status", "-o", "json")
-			if err := cmd.Run(); err != nil {
+			if _, err := runWithTimeout("minikube", "status", "-o", "json"); err != nil {
 				// Check if cluster is reachable via kubectl instead
-				kubectlCmd := exec.Command("kubectl", "get", "nodes", "-o", "name")
-				if kubectlErr := kubectlCmd.Run(); kubectlErr != nil {
+				if _, kubectlErr := runWithTimeout("kubectl", "get", "nodes", "-o", "name"); kubectlErr != nil {
 					status = StatusInstalledNotRunning
 					hint = "minikube start"
 				} else {
@@ -171,8 +183,7 @@ func checkToolStatus(tool Tool) *ToolResult {
 		}
 	} else if tool.Category() == CategoryCluster {
 		// Cluster tools: check kubectl reachability, then deployment presence
-		cmd := exec.Command("kubectl", "get", "deployments", "-A", "-o", "name")
-		out, err := cmd.CombinedOutput()
+		out, err := runWithTimeout("kubectl", "get", "deployments", "-A", "-o", "name")
 		if err != nil {
 			// kubectl cannot reach cluster
 			status = StatusMissing
@@ -596,11 +607,7 @@ func (k *kserveTool) Name() string           { return "kserve" }
 func (k *kserveTool) Category() ToolCategory { return CategoryCluster }
 func (k *kserveTool) IsInstalled() bool {
 	// Check if kserve is running in the cluster
-	cmd := exec.Command("kubectl", "get", "deployments", "-A", "-o", "name")
-	if cmd.Run() != nil {
-		return false
-	}
-	out, err := cmd.Output()
+	out, err := runWithTimeout("kubectl", "get", "deployments", "-A", "-o", "name")
 	if err != nil {
 		return false
 	}
@@ -616,11 +623,7 @@ type certManagerTool struct{}
 func (c *certManagerTool) Name() string           { return "cert-manager" }
 func (c *certManagerTool) Category() ToolCategory { return CategoryCluster }
 func (c *certManagerTool) IsInstalled() bool {
-	cmd := exec.Command("kubectl", "get", "deployments", "-A", "-o", "name")
-	if cmd.Run() != nil {
-		return false
-	}
-	out, err := cmd.Output()
+	out, err := runWithTimeout("kubectl", "get", "deployments", "-A", "-o", "name")
 	if err != nil {
 		return false
 	}
@@ -636,11 +639,7 @@ type metricsServerTool struct{}
 func (m *metricsServerTool) Name() string           { return "metrics-server" }
 func (m *metricsServerTool) Category() ToolCategory { return CategoryCluster }
 func (m *metricsServerTool) IsInstalled() bool {
-	cmd := exec.Command("kubectl", "get", "deployments", "-A", "-o", "name")
-	if cmd.Run() != nil {
-		return false
-	}
-	out, err := cmd.Output()
+	out, err := runWithTimeout("kubectl", "get", "deployments", "-A", "-o", "name")
 	if err != nil {
 		return false
 	}
@@ -724,8 +723,8 @@ func (c *clusterSetupTool) Name() string           { return "cluster-setup" }
 func (c *clusterSetupTool) Category() ToolCategory { return CategoryCluster }
 func (c *clusterSetupTool) IsInstalled() bool {
 	// Check if flux-system namespace exists (indicates Flux is bootstrapped)
-	cmd := exec.Command("kubectl", "get", "ns", "flux-system")
-	return cmd.Run() == nil
+	_, err := runWithTimeout("kubectl", "get", "ns", "flux-system")
+	return err == nil
 }
 func (c *clusterSetupTool) InstallInstructions() string {
 	return "Run: model-cli setup"
