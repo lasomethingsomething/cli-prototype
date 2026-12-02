@@ -60,7 +60,7 @@ On a cold start, `model-cli setup --yes` automatically starts minikube, installs
 
 The wizard finishes by running a real in-cluster prediction automatically and prints `✓ Prediction served: ...`. On a first deployment the recap reports `✓ Deployed with flux (prediction verified)`; on a re-run where everything is already deployed, it honestly notes `⚠ Already deployed with flux (no changes, prediction verified)`. The signing and verification steps in the wizard are labeled as "simulated" — this is intentional and honest.
 
-The wizard's defaults are the golden path: pressing Enter at every prompt on the sample iris model completes a real package → publish → GitOps deploy → verified prediction.
+The wizard's defaults are the golden path: pressing Enter at every prompt on the sample iris model completes a real package → publish → GitOps deploy → verified prediction. The sample iris is auto-detected from the working directory, the enclosing git repo, or the binary's directory, so the Step 1 defaults (`iris`, the sample path, `test-model/iris`) are offered no matter where you launch the wizard from. Step 5 defaults are also pre-filled: minikube setup = Yes, Flux bootstrap = Yes, 4 CPUs, 6g memory, sync path `./clusters/minikube`, repo URL = the clone's `origin` — and Flux bootstrap uses token auth (`gh`/`GITHUB_TOKEN`) automatically on macOS. When the wizard finishes, the recap prints copy-paste-ready commands to inspect the manifest (`jq . models/iris/manifest.json`, `oras manifest fetch <registry>/<artifact>:latest --pretty`) and to watch the deployment (`kubectl get inferenceservice <model> -n models`, `flux get kustomizations -n flux-system`).
 
 ## Manual setup (optional)
 
@@ -91,7 +91,7 @@ echo "test" > ~/test-model/model.txt
 model-cli wizard
 ```
 
-Key answers: accept the defaults or type your own values (defaults only apply to the sample iris in-repo, so outside the repo you'll type them). At the cluster prompt, answer No (the default is Yes) — phases 5-7 run as guided simulations.
+Key answers: accept the defaults or type your own values (if the sample iris is detected — from the cwd, an enclosing git repo, or the binary's directory — its defaults are pre-filled; otherwise you'll type them). At the cluster prompt, answer No (the default is Yes) — phases 5-7 run as guided simulations.
 
 The test creates these local files:
 - `~/test-model/manifest.json` - an OCI manifest carrying CNCF AI Interoperability Profile, SBOM format, and MOF annotations
@@ -108,7 +108,7 @@ git add models/mymodel && git commit -m "Add mymodel"
 ```
 The wizard deploys through Flux GitOps, so your model must be in Git; the wizard pushes its deploy commit on top.
 
-Run `model-cli wizard`, and at Step 1 type your own values (defaults only apply to the sample iris in-repo).
+Run `model-cli wizard`, and at Step 1 type your own values (the iris defaults only apply when the bundled sample model is detected; for your own model there are no defaults to accept).
 
 Prediction verification: if your model accepts V1 instances requests, add `models/mymodel/sample-request.json` containing a sample request, e.g. `{"instances": [[5.1, 3.5, 1.4, 0.2]]}` adapted to your model's input shape. The wizard uses it verbatim to verify a real prediction.
 
