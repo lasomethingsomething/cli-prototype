@@ -74,6 +74,10 @@ Face model ID (default: facebook/opt-125m) to deploy. Note: vLLM serving
 requires GPU nodes and significant memory; the bundled CPU-only minikube
 cannot complete a vLLM serve.
 
+When a bundled sample model is found — in the working directory, the enclosing
+git repo, or next to the binary — Step 1 pre-fills `iris` / the sample path /
+`test-model/iris` as real values, no matter where the wizard is launched from.
+
 Step 5 (GitOps) defaults are the golden path and are pre-filled as real values,
 so Enter accepts them: set up minikube = Yes, bootstrap Flux = Yes, CPUs = 4,
 memory = 6g, Flux sync path = `./clusters/minikube`, and the Git repository URL

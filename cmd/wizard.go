@@ -325,12 +325,11 @@ Examples:
 		fmt.Println(stepStyle.Render("Step 1: Develop & Package"))
 		fmt.Println()
 
-		// Check if sample model exists to provide sensible defaults
-		sampleModelPath := "./models/iris"
-		useSampleDefaults := false
-		if info, err := os.Stat(sampleModelPath); err == nil && info.IsDir() {
-			useSampleDefaults = true
-		}
+		// Check if sample model exists to provide sensible defaults. Look in the
+		// working directory, the enclosing git repo, and the binary's directory,
+		// so the defaults work no matter where the wizard is launched from.
+		sampleModelPath := findSampleModel()
+		useSampleDefaults := sampleModelPath != ""
 
 		var modelName string
 		if useSampleDefaults {
@@ -346,7 +345,7 @@ Examples:
 
 		var modelPath string
 		if useSampleDefaults {
-			modelPath = "./models/iris"
+			modelPath = sampleModelPath
 		}
 		if err := huh.NewInput().
 			Title("Where are your model files?").
@@ -1660,6 +1659,28 @@ func displayInteractiveContext(ctxModel *tui.ContextModel, nextAction string) bo
 // isTTY checks if stdin is a TTY (interactive terminal)
 func isTTY() bool {
 	return term.IsTerminal(int(os.Stdin.Fd()))
+}
+
+// findSampleModel locates the bundled sample model (models/iris) in the
+// working directory, the enclosing git repo, or next to the running binary.
+// Returns the absolute path, or "" if not found.
+func findSampleModel() string {
+	candidates := []string{"./models/iris"}
+	if out, err := exec.Command("git", "rev-parse", "--show-toplevel").Output(); err == nil {
+		candidates = append(candidates, filepath.Join(strings.TrimSpace(string(out)), "models", "iris"))
+	}
+	if exe, err := os.Executable(); err == nil {
+		candidates = append(candidates, filepath.Join(filepath.Dir(exe), "models", "iris"))
+	}
+	for _, c := range candidates {
+		if info, err := os.Stat(c); err == nil && info.IsDir() {
+			if abs, err := filepath.Abs(c); err == nil {
+				return abs
+			}
+			return c
+		}
+	}
+	return ""
 }
 
 // defaultRepoURL returns the current working repo's origin URL, if any, to

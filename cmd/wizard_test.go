@@ -139,6 +139,21 @@ func TestWizardCompletionMessage(t *testing.T) {
 	}
 }
 
+func TestFindSampleModel(t *testing.T) {
+	// Tests run in cmd/, so ./models/iris is absent but the enclosing git
+	// repo root contains it — the git-root candidate must find it.
+	got := findSampleModel()
+	if got == "" {
+		t.Fatal("findSampleModel() = \"\", want the repo's models/iris via git root")
+	}
+	if info, err := os.Stat(got); err != nil || !info.IsDir() {
+		t.Errorf("findSampleModel() = %q, not a directory: %v", got, err)
+	}
+	if filepath.Base(got) != "iris" {
+		t.Errorf("findSampleModel() = %q, want .../models/iris", got)
+	}
+}
+
 func TestWizardManifestInstructions(t *testing.T) {
 	result := wizardResult{artifactName: "test:v1", publishSucceeded: true, publishDestination: "localhost:5000"}
 	instructions := wizardManifestInstructions("/tmp/test-model", result)
