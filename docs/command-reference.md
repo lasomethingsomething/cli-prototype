@@ -17,14 +17,14 @@ This installs `model-cli` to `$GOPATH/bin`; ensure that directory is on your
 Alternatively, download a pre-built binary from the [releases page](https://github.com/lasomethingsomething/cli-prototype/releases) with one line — it picks the right architecture and installs into `/usr/local/bin` (on `PATH`) from any directory:
 
 ```bash
-curl -sL "https://github.com/lasomethingsomething/cli-prototype/releases/download/v0.1.6/model-cli_0.1.6_darwin_$(uname -m | sed 's/x86_64/amd64/').tar.gz" | tar xz -C /usr/local/bin
-model-cli version   # -> model-cli 0.1.6
+curl -sL "https://github.com/lasomethingsomething/cli-prototype/releases/download/v0.1.7/model-cli_0.1.7_darwin_$(uname -m | sed 's/x86_64/amd64/').tar.gz" | tar xz -C /usr/local/bin
+model-cli version   # -> model-cli 0.1.7
 ```
 
 If `/usr/local/bin` is not writable, extract to `~/bin` instead and add it to your `PATH`:
 
 ```bash
-curl -sL "https://github.com/lasomethingsomething/cli-prototype/releases/download/v0.1.6/model-cli_0.1.6_darwin_$(uname -m | sed 's/x86_64/amd64/').tar.gz" | tar xz -C ~/bin
+curl -sL "https://github.com/lasomethingsomething/cli-prototype/releases/download/v0.1.7/model-cli_0.1.7_darwin_$(uname -m | sed 's/x86_64/amd64/').tar.gz" | tar xz -C ~/bin
 echo 'export PATH="$HOME/bin:$PATH"' >> ~/.zshrc
 ```
 
