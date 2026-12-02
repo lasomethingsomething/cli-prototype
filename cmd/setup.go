@@ -15,10 +15,6 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// PinnedKubernetesVersion is the version of Kubernetes that works reliably with minikube
-// on this environment. v1.37.0 was observed to fail binding apiserver port 8443.
-const PinnedKubernetesVersion = "v1.33.0"
-
 // Phase tracking for resume/report
 var setupPhases = []string{"tools", "registry", "cluster", "bootstrap", "converge", "finish"}
 
@@ -494,13 +490,14 @@ func ensureCluster(interactiveMode bool) error {
 		}
 	}
 
-	// Start minikube with pinned version
-	startCmd := exec.Command("minikube", "start", "--driver="+driver, "--kubernetes-version="+PinnedKubernetesVersion, "--cpus="+cpus, "--memory="+memory)
+	// Start minikube. Do NOT pin --kubernetes-version: an existing cluster keeps
+	// its own version and minikube refuses downgrades (K8S_DOWNGRADE_UNSUPPORTED).
+	startCmd := exec.Command("minikube", "start", "--driver="+driver, "--cpus="+cpus, "--memory="+memory)
 	startCmd.Stdout = os.Stdout
 	startCmd.Stderr = os.Stderr
 
-	fmt.Printf("    Running: minikube start --driver=%s --kubernetes-version=%s --cpus=%s --memory=%s\n",
-		driver, PinnedKubernetesVersion, cpus, memory)
+	fmt.Printf("    Running: minikube start --driver=%s --cpus=%s --memory=%s\n",
+		driver, cpus, memory)
 
 	if err := startCmd.Run(); err != nil {
 		errMsg := err.Error()
