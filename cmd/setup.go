@@ -15,6 +15,10 @@ import (
 	"github.com/spf13/cobra"
 )
 
+// PinnedKubernetesVersion is the version of Kubernetes that works reliably with minikube
+// on this environment. v1.37.0 was observed to fail binding apiserver port 8443.
+const PinnedKubernetesVersion = "v1.33.0"
+
 // Phase tracking for resume/report
 var setupPhases = []string{"tools", "registry", "cluster", "bootstrap", "converge", "finish"}
 
@@ -373,6 +377,20 @@ func ensureRegistry(interactiveMode bool) error {
 }
 
 // ensureCluster ensures a Kubernetes cluster is running
+// existingMinikubeNode reports whether minikube already has a node (container or
+// machine) for the given driver. If so, `minikube start` reuses that node and its
+// Kubernetes version; only a missing node triggers a fresh create at the default
+// version.
+func existingMinikubeNode(driver string) bool {
+	switch driver {
+	case "docker":
+		return exec.Command("docker", "container", "inspect", "minikube").Run() == nil
+	case "podman":
+		return exec.Command("podman", "machine", "inspect", "minikube").Run() == nil
+	}
+	return false
+}
+
 func ensureCluster(interactiveMode bool) error {
 	fmt.Println("Checking Kubernetes cluster...")
 
@@ -490,14 +508,19 @@ func ensureCluster(interactiveMode bool) error {
 		}
 	}
 
-	// Start minikube. Do NOT pin --kubernetes-version: an existing cluster keeps
-	// its own version and minikube refuses downgrades (K8S_DOWNGRADE_UNSUPPORTED).
-	startCmd := exec.Command("minikube", "start", "--driver="+driver, "--cpus="+cpus, "--memory="+memory)
+	// Start minikube. Pin --kubernetes-version only when creating a fresh node:
+	// an existing node keeps its own version and minikube refuses downgrades
+	// (K8S_DOWNGRADE_UNSUPPORTED), but a fresh node must not default to
+	// v1.37.0, whose apiserver was observed to fail binding port 8443.
+	startArgs := []string{"start", "--driver=" + driver, "--cpus=" + cpus, "--memory=" + memory}
+	if !existingMinikubeNode(driver) {
+		startArgs = append(startArgs, "--kubernetes-version="+PinnedKubernetesVersion)
+	}
+	startCmd := exec.Command("minikube", startArgs...)
 	startCmd.Stdout = os.Stdout
 	startCmd.Stderr = os.Stderr
 
-	fmt.Printf("    Running: minikube start --driver=%s --cpus=%s --memory=%s\n",
-		driver, cpus, memory)
+	fmt.Printf("    Running: minikube %s\n", strings.Join(startArgs, " "))
 
 	if err := startCmd.Run(); err != nil {
 		errMsg := err.Error()
